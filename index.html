@@ -1,0 +1,538 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Jobs Dashboard (POC)</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: Arial, Helvetica, sans-serif;
+      background: #f4f4f4;
+      color: #333;
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+      padding: 20px;
+    }
+
+    .container {
+      background: #ffffff;
+      max-width: 1100px;
+      width: 100%;
+      padding: 20px 24px;
+      border-radius: 10px;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .header {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .header-title {
+      margin: 0;
+      font-size: 1.6rem;
+    }
+
+    .header-subtitle {
+      margin: 0;
+      font-size: 0.95rem;
+      color: #555;
+    }
+
+    .top-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .status {
+      font-size: 0.9rem;
+    }
+
+    .status span {
+      font-weight: bold;
+    }
+
+    .status--ok {
+      color: #1b7f3f;
+    }
+
+    .status--error {
+      color: #b00020;
+    }
+
+    .status--loading {
+      color: #0066cc;
+    }
+
+    button.reload-btn {
+      appearance: none;
+      border: none;
+      padding: 8px 14px;
+      border-radius: 4px;
+      background: #0066cc;
+      color: #ffffff;
+      font-size: 0.9rem;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    button.reload-btn:hover {
+      background: #0052a1;
+    }
+
+    button.reload-btn:disabled {
+      background: #9bb9dd;
+      cursor: not-allowed;
+    }
+
+    .dashboard-layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 16px;
+    }
+
+    @media (min-width: 800px) {
+      .dashboard-layout {
+        grid-template-columns: 260px minmax(0, 1fr);
+      }
+    }
+
+    .panel {
+      background: #fafafa;
+      border-radius: 8px;
+      border: 1px solid #ddd;
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .panel-title {
+      margin: 0;
+      font-size: 1rem;
+      font-weight: bold;
+      color: #333;
+    }
+
+    .panel-description {
+      margin: 0;
+      font-size: 0.85rem;
+      color: #666;
+    }
+
+    .search-row {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .search-input {
+      width: 100%;
+      padding: 7px 10px;
+      border-radius: 5px;
+      border: 1px solid #ccc;
+      font-size: 0.9rem;
+    }
+
+    .search-meta {
+      font-size: 0.8rem;
+      color: #777;
+    }
+
+    .jobs-list {
+      max-height: 480px;
+      overflow-y: auto;
+      padding-right: 4px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .job-item {
+      width: 100%;
+      text-align: left;
+      border-radius: 6px;
+      border: 1px solid #ddd;
+      padding: 8px 10px;
+      background: #ffffff;
+      font-size: 0.9rem;
+      cursor: pointer;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      transition: background 0.15s ease, box-shadow 0.15s ease, transform 0.05s ease;
+    }
+
+    .job-item:hover {
+      background: #eef4ff;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+      transform: translateY(-1px);
+    }
+
+    .job-item-id {
+      font-weight: bold;
+      color: #0052a1;
+      flex-shrink: 0;
+    }
+
+    .job-item-name {
+      flex: 1;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .job-item-arrow {
+      flex-shrink: 0;
+      font-size: 0.9rem;
+      color: #777;
+    }
+
+    .empty-message {
+      font-size: 0.9rem;
+      color: #777;
+    }
+
+    .footer-note {
+      margin-top: 4px;
+      font-size: 0.8rem;
+      color: #777;
+    }
+
+    code {
+      background: #eee;
+      padding: 2px 4px;
+      border-radius: 3px;
+      font-size: 0.85rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header class="header">
+      <h1 class="header-title">Jobs Dashboard (POC)</h1>
+    
+    </header>
+
+    <div class="top-bar">
+      <div class="status status--loading" id="status">
+        <span>Status:</span> Loading jobs...
+      </div>
+      <button class="reload-btn" id="reloadButton" type="button">
+        Reload Jobs
+      </button>
+    </div>
+
+    <div class="dashboard-layout">
+      <section class="panel">
+        <h2 class="panel-title">Jobs</h2>
+       
+
+        <div class="search-row">
+          <input
+            type="text"
+            id="searchInput"
+            class="search-input"
+            placeholder="Search by job name..."
+          />
+          <div class="search-meta" id="searchMeta">
+            Showing first 50 jobs.
+          </div>
+        </div>
+
+        <div id="jobsList" class="jobs-list">
+          <!-- Job buttons will be injected here -->
+        </div>
+      </section>
+
+      <section class="panel">
+        <h2 class="panel-title">Details Area (Future)</h2>
+        <p class="panel-description">
+          For this proof of concept, clicking a job takes you to <code>job.html</code>.
+          Later you can add filters, charts, KPIs, etc. here.
+        </p>
+        <p class="panel-description">
+          Example future ideas:
+        </p>
+        <ul class="panel-description">
+          <li>Cards for Jobs by Status</li>
+          <li>Map of job locations</li>
+          <li>Totals by builder or store</li>
+        </ul>
+      </section>
+    </div>
+
+    <p class="footer-note">
+      Make sure <code>index.html</code>, <code>job.html</code>, and
+      <code>Jobs.csv</code> are all in the same folder, and open via a local server
+      (e.g. <code>http://localhost:8000</code>), not <code>file://</code>, so
+      <code>fetch()</code> works.
+    </p>
+  </div>
+
+  <script>
+    document.addEventListener("DOMContentLoaded", function () {
+      const statusEl = document.getElementById("status");
+      const reloadButton = document.getElementById("reloadButton");
+      const jobsListEl = document.getElementById("jobsList");
+      const searchInputEl = document.getElementById("searchInput");
+      const searchMetaEl = document.getElementById("searchMeta");
+      const JOBS_CSV_PATH = "Jobs.csv";
+
+      // Store all jobs in memory for search
+      // Each job: { id, name }
+      let allJobs = [];
+
+      async function loadJobs() {
+        setStatus("Loading jobs from CSV...", "loading");
+        reloadButton.disabled = true;
+        jobsListEl.innerHTML = "";
+        searchInputEl.value = "";
+        searchMetaEl.textContent = "Showing first 50 jobs.";
+
+        try {
+          const response = await fetch(JOBS_CSV_PATH);
+
+          if (!response.ok) {
+            throw new Error("HTTP " + response.status + " while fetching Jobs.csv");
+          }
+
+          const text = await response.text();
+          const rows = parseCSV(text);
+
+          if (!rows || rows.length === 0) {
+            jobsListEl.innerHTML =
+              '<div class="empty-message">Jobs.csv is empty or could not be parsed.</div>';
+            setStatus("Jobs.csv is empty or invalid.", "error");
+            allJobs = [];
+            return;
+          }
+
+          const headerRow = rows[0];
+          const dataRows = rows.slice(1);
+
+          const idIndex = headerRow.indexOf("Id");
+          const nameIndex = headerRow.indexOf("Name");
+
+          if (idIndex === -1 || nameIndex === -1) {
+            jobsListEl.innerHTML =
+              '<div class="empty-message">Could not find "Id" or "Name" columns in Jobs.csv.</div>';
+            setStatus('Missing "Id" or "Name" columns.', "error");
+            allJobs = [];
+            return;
+          }
+
+          // Map all CSV job rows to objects we can search through
+          allJobs = dataRows
+            .map(function (row) {
+              const idRaw = row[idIndex];
+              const nameRaw = row[nameIndex];
+
+              const id = idRaw != null ? String(idRaw).trim() : "";
+              const name = nameRaw != null ? String(nameRaw).trim() : "";
+
+              if (!id || !name) {
+                return null;
+              }
+
+              return { id: id, name: name };
+            })
+            .filter(function (job) {
+              return job !== null;
+            });
+
+          if (allJobs.length === 0) {
+            jobsListEl.innerHTML =
+              '<div class="empty-message">No job rows found in Jobs.csv.</div>';
+            setStatus("No job rows found.", "error");
+            return;
+          }
+
+          // Render initial set (first 50)
+          const initialList = allJobs.slice(0, 50);
+          renderJobsList(initialList);
+          searchMetaEl.textContent =
+            "Showing first 50 of " + allJobs.length + " jobs.";
+          setStatus("Loaded jobs successfully.", "ok");
+        } catch (error) {
+          console.error("Error loading jobs:", error);
+          jobsListEl.innerHTML =
+            '<div class="empty-message">Error loading Jobs.csv. See console for details.</div>';
+          setStatus("Error loading jobs: " + error.message, "error");
+          allJobs = [];
+        } finally {
+          reloadButton.disabled = false;
+        }
+      }
+
+      function setStatus(message, type) {
+        statusEl.textContent = "";
+        const prefix = document.createElement("span");
+        prefix.textContent = "Status:";
+        statusEl.appendChild(prefix);
+        statusEl.append(" " + message);
+
+        statusEl.classList.remove("status--ok", "status--error", "status--loading");
+        if (type === "ok") {
+          statusEl.classList.add("status--ok");
+        } else if (type === "error") {
+          statusEl.classList.add("status--error");
+        } else if (type === "loading") {
+          statusEl.classList.add("status--loading");
+        }
+      }
+
+      function renderJobsList(jobs) {
+        const fragment = document.createDocumentFragment();
+
+        if (!jobs || jobs.length === 0) {
+          jobsListEl.innerHTML =
+            '<div class="empty-message">No jobs match your search.</div>';
+          return;
+        }
+
+        jobs.forEach(function (job) {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "job-item";
+
+          const idSpan = document.createElement("span");
+          idSpan.className = "job-item-id";
+          idSpan.textContent = job.id;
+
+          const nameSpan = document.createElement("span");
+          nameSpan.className = "job-item-name";
+          nameSpan.textContent = job.name;
+
+          const arrowSpan = document.createElement("span");
+          arrowSpan.className = "job-item-arrow";
+          arrowSpan.textContent = "›";
+
+          btn.appendChild(idSpan);
+          btn.appendChild(nameSpan);
+          btn.appendChild(arrowSpan);
+
+          btn.addEventListener("click", function () {
+            const targetUrl = "job.html?id=" + encodeURIComponent(job.id);
+            window.location.href = targetUrl;
+          });
+
+          fragment.appendChild(btn);
+        });
+
+        jobsListEl.innerHTML = "";
+        jobsListEl.appendChild(fragment);
+      }
+
+      function parseCSV(text) {
+        const rows = [];
+        let currentRow = [];
+        let currentValue = "";
+        let inQuotes = false;
+
+        for (let i = 0; i < text.length; i++) {
+          const char = text[i];
+
+          if (inQuotes) {
+            if (char === '"') {
+              if (i + 1 < text.length && text[i + 1] === '"') {
+                currentValue += '"';
+                i++;
+              } else {
+                inQuotes = false;
+              }
+            } else {
+              currentValue += char;
+            }
+          } else {
+            if (char === '"') {
+              inQuotes = true;
+            } else if (char === ",") {
+              currentRow.push(currentValue);
+              currentValue = "";
+            } else if (char === "\r") {
+              continue;
+            } else if (char === "\n") {
+              currentRow.push(currentValue);
+              rows.push(currentRow);
+              currentRow = [];
+              currentValue = "";
+            } else {
+              currentValue += char;
+            }
+          }
+        }
+
+        if (currentValue.length > 0 || currentRow.length > 0) {
+          currentRow.push(currentValue);
+          rows.push(currentRow);
+        }
+
+        return rows.filter(function (row) {
+          return row.some(function (cell) {
+            return String(cell).trim() !== "";
+          });
+        });
+      }
+
+      // Live search by job name
+      searchInputEl.addEventListener("input", function () {
+        const query = searchInputEl.value.trim().toLowerCase();
+
+        if (!allJobs || allJobs.length === 0) {
+          jobsListEl.innerHTML =
+            '<div class="empty-message">No jobs loaded yet.</div>';
+          searchMetaEl.textContent = "No jobs loaded.";
+          return;
+        }
+
+        if (!query) {
+          const initialList = allJobs.slice(0, 50);
+          renderJobsList(initialList);
+          searchMetaEl.textContent =
+            "Showing first 50 of " + allJobs.length + " jobs.";
+          return;
+        }
+
+        const filtered = allJobs.filter(function (job) {
+          return job.name.toLowerCase().includes(query);
+        });
+
+        // To avoid rendering thousands at once, cap at 200
+        const limited = filtered.slice(0, 200);
+        renderJobsList(limited);
+
+        if (filtered.length === 0) {
+          searchMetaEl.textContent = "No jobs found for \"" + query + "\".";
+        } else if (filtered.length > limited.length) {
+          searchMetaEl.textContent =
+            "Found " + filtered.length + " jobs, showing first " + limited.length + ".";
+        } else {
+          searchMetaEl.textContent = "Found " + filtered.length + " jobs.";
+        }
+      });
+
+      reloadButton.addEventListener("click", function () {
+        loadJobs();
+      });
+
+      loadJobs();
+    });
+  </script>
+</body>
+</html>

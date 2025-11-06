@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Job Details</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: Arial, Helvetica, sans-serif;
+      background: #f4f4f4;
+      color: #333;
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+      padding: 20px;
+    }
+
+    .container {
+      background: #ffffff;
+      max-width: 900px;
+      width: 100%;
+      padding: 20px 24px;
+      border-radius: 10px;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .top-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .title-group {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .title {
+      margin: 0;
+      font-size: 1.6rem;
+    }
+
+    .subtitle {
+      margin: 0;
+      font-size: 0.95rem;
+      color: #555;
+    }
+
+    .status {
+      font-size: 0.9rem;
+    }
+
+    .status span {
+      font-weight: bold;
+    }
+
+    .status--ok {
+      color: #1b7f3f;
+    }
+
+    .status--error {
+      color: #b00020;
+    }
+
+    .status--loading {
+      color: #0066cc;
+    }
+
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    button {
+      appearance: none;
+      border: none;
+      padding: 8px 14px;
+      border-radius: 4px;
+      background: #0066cc;
+      color: #ffffff;
+      font-size: 0.9rem;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    button:hover {
+      background: #0052a1;
+    }
+
+    button.secondary {
+      background: #e0e0e0;
+      color: #333;
+    }
+
+    button.secondary:hover {
+      background: #d0d0d0;
+    }
+
+    button:disabled {
+      background: #9bb9dd;
+      cursor: not-allowed;
+    }
+
+    .details-panel {
+      background: #fafafa;
+      border-radius: 8px;
+      border: 1px solid #ddd;
+      padding: 12px 14px;
+    }
+
+    .details-title {
+      margin: 0 0 8px 0;
+      font-size: 1.1rem;
+      font-weight: bold;
+      color: #333;
+    }
+
+    .details-subtitle {
+      margin: 0 0 12px 0;
+      font-size: 0.85rem;
+      color: #666;
+    }
+
+    .table-wrapper {
+      overflow-x: auto;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.9rem;
+      min-width: 500px;
+    }
+
+    thead {
+      background: #0066cc;
+      color: #ffffff;
+    }
+
+    th,
+    td {
+      padding: 8px 10px;
+      border-bottom: 1px solid #e0e0e0;
+      text-align: left;
+      vertical-align: top;
+    }
+
+    tbody tr:nth-child(even) {
+      background: #f5f5f5;
+    }
+
+    .field-name {
+      width: 35%;
+      font-weight: bold;
+      white-space: nowrap;
+    }
+
+    .empty-message {
+      font-size: 0.9rem;
+      color: #777;
+    }
+
+    .footer-note {
+      font-size: 0.8rem;
+      color: #777;
+    }
+
+    code {
+      background: #eee;
+      padding: 2px 4px;
+      border-radius: 3px;
+      font-size: 0.85rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="top-bar">
+      <div class="title-group">
+        <h1 class="title" id="pageTitle">Job Details</h1>
+        <p class="subtitle" id="pageSubtitle">
+          Loading job from <code>Jobs.csv</code>...
+        </p>
+      </div>
+      <div class="actions">
+        <button type="button" class="secondary" id="backButton">
+          ← Back to Dashboard
+        </button>
+        <button type="button" id="reloadButton">
+          Reload Job
+        </button>
+      </div>
+    </div>
+
+    <div class="status status--loading" id="status">
+      <span>Status:</span> Loading...
+    </div>
+
+    <section class="details-panel">
+      <h2 class="details-title">Job Data</h2>
+      <p class="details-subtitle">
+        This table shows all fields for the selected job row from <code>Jobs.csv</code>.
+      </p>
+      <div id="detailsContent">
+        <p class="empty-message">Loading job data...</p>
+      </div>
+    </section>
+
+    <p class="footer-note">
+      This is a proof of concept. Later you can add editing, actions, or navigation from
+      this job into other systems. Make sure this file and <code>Jobs.csv</code> are in
+      the same folder, and open via a local server (e.g.
+      <code>http://localhost:8000/job.html?id=6154</code>).
+    </p>
+  </div>
+
+  <script>
+    document.addEventListener("DOMContentLoaded", function () {
+      const statusEl = document.getElementById("status");
+      const pageTitleEl = document.getElementById("pageTitle");
+      const pageSubtitleEl = document.getElementById("pageSubtitle");
+      const detailsContentEl = document.getElementById("detailsContent");
+      const reloadButton = document.getElementById("reloadButton");
+      const backButton = document.getElementById("backButton");
+      const JOBS_CSV_PATH = "Jobs.csv";
+
+      backButton.addEventListener("click", function () {
+        window.location.href = "index.html";
+      });
+
+      reloadButton.addEventListener("click", function () {
+        loadJob();
+      });
+
+      function getQueryParam(name) {
+        const params = new URLSearchParams(window.location.search);
+        return params.get(name);
+      }
+
+      async function loadJob() {
+        const jobId = getQueryParam("id");
+
+        if (!jobId) {
+          setStatus("No job id provided in the URL.", "error");
+          pageSubtitleEl.textContent = "Missing ?id= parameter in the URL.";
+          detailsContentEl.innerHTML =
+            '<p class="empty-message">No job id specified. Use a URL like <code>job.html?id=6154</code>.</p>';
+          return;
+        }
+
+        setStatus("Loading job " + jobId + " from CSV...", "loading");
+        reloadButton.disabled = true;
+        detailsContentEl.innerHTML =
+          '<p class="empty-message">Loading job data...</p>';
+
+        try {
+          const response = await fetch(JOBS_CSV_PATH);
+
+          if (!response.ok) {
+            throw new Error("HTTP " + response.status + " while fetching Jobs.csv");
+          }
+
+          const text = await response.text();
+          const rows = parseCSV(text);
+
+          if (!rows || rows.length === 0) {
+            throw new Error("Jobs.csv is empty or could not be parsed.");
+          }
+
+          const headerRow = rows[0];
+          const dataRows = rows.slice(1);
+
+          const idIndex = headerRow.indexOf("Id");
+          const nameIndex = headerRow.indexOf("Name");
+
+          if (idIndex === -1) {
+            throw new Error('Could not find "Id" column in Jobs.csv.');
+          }
+
+          let matchingRow = null;
+
+          for (let i = 0; i < dataRows.length; i++) {
+            const row = dataRows[i];
+            const idValue = row[idIndex] != null ? String(row[idIndex]).trim() : "";
+
+            if (idValue === String(jobId).trim()) {
+              matchingRow = row;
+              break;
+            }
+          }
+
+          if (!matchingRow) {
+            setStatus("Job " + jobId + " not found in CSV.", "error");
+            pageSubtitleEl.textContent =
+              "Could not find a row with Id = " + jobId + " in Jobs.csv.";
+            detailsContentEl.innerHTML =
+              '<p class="empty-message">No matching job found. Check the Id value in the URL.</p>';
+            return;
+          }
+
+          let jobName = "";
+          if (nameIndex !== -1 && matchingRow[nameIndex] != null) {
+            jobName = String(matchingRow[nameIndex]).trim();
+          }
+
+          if (jobName) {
+            pageTitleEl.textContent = jobName;
+            pageSubtitleEl.textContent = "Job Id: " + jobId;
+          } else {
+            pageTitleEl.textContent = "Job " + jobId;
+            pageSubtitleEl.textContent = "Job data loaded from Jobs.csv.";
+          }
+
+          renderDetailsTable(headerRow, matchingRow);
+          setStatus("Loaded job " + jobId + " successfully.", "ok");
+        } catch (error) {
+          console.error("Error loading job:", error);
+          setStatus("Error loading job: " + error.message, "error");
+          detailsContentEl.innerHTML =
+            '<p class="empty-message">Error loading job data. See console for details.</p>';
+        } finally {
+          reloadButton.disabled = false;
+        }
+      }
+
+      function setStatus(message, type) {
+        statusEl.textContent = "";
+        const prefix = document.createElement("span");
+        prefix.textContent = "Status:";
+        statusEl.appendChild(prefix);
+        statusEl.append(" " + message);
+
+        statusEl.classList.remove("status--ok", "status--error", "status--loading");
+        if (type === "ok") {
+          statusEl.classList.add("status--ok");
+        } else if (type === "error") {
+          statusEl.classList.add("status--error");
+        } else if (type === "loading") {
+          statusEl.classList.add("status--loading");
+        }
+      }
+
+      function renderDetailsTable(headerRow, row) {
+        const wrapper = document.createElement("div");
+        wrapper.className = "table-wrapper";
+
+        const table = document.createElement("table");
+        const thead = document.createElement("thead");
+        const tbody = document.createElement("tbody");
+
+        const headerTr = document.createElement("tr");
+        const fieldTh = document.createElement("th");
+        fieldTh.textContent = "Fields";
+        const valueTh = document.createElement("th");
+        valueTh.textContent = "";
+        headerTr.appendChild(fieldTh);
+        headerTr.appendChild(valueTh);
+        thead.appendChild(headerTr);
+
+        for (let i = 0; i < headerRow.length; i++) {
+          const fieldName = headerRow[i];
+          const fieldValueRaw = row[i];
+          const fieldValue = fieldValueRaw != null ? String(fieldValueRaw) : "";
+
+          const tr = document.createElement("tr");
+
+          const nameTd = document.createElement("td");
+          nameTd.className = "field-name";
+          nameTd.textContent = fieldName;
+
+          const valueTd = document.createElement("td");
+          valueTd.textContent = fieldValue;
+
+          tr.appendChild(nameTd);
+          tr.appendChild(valueTd);
+          tbody.appendChild(tr);
+        }
+
+        table.appendChild(thead);
+        table.appendChild(tbody);
+        wrapper.appendChild(table);
+
+        detailsContentEl.innerHTML = "";
+        detailsContentEl.appendChild(wrapper);
+      }
+
+      function parseCSV(text) {
+        const rows = [];
+        let currentRow = [];
+        let currentValue = "";
+        let inQuotes = false;
+
+        for (let i = 0; i < text.length; i++) {
+          const char = text[i];
+
+          if (inQuotes) {
+            if (char === '"') {
+              if (i + 1 < text.length && text[i + 1] === '"') {
+                currentValue += '"';
+                i++;
+              } else {
+                inQuotes = false;
+              }
+            } else {
+              currentValue += char;
+            }
+          } else {
+            if (char === '"') {
+              inQuotes = true;
+            } else if (char === ",") {
+              currentRow.push(currentValue);
+              currentValue = "";
+            } else if (char === "\r") {
+              continue;
+            } else if (char === "\n") {
+              currentRow.push(currentValue);
+              rows.push(currentRow);
+              currentRow = [];
+              currentValue = "";
+            } else {
+              currentValue += char;
+            }
+          }
+        }
+
+        if (currentValue.length > 0 || currentRow.length > 0) {
+          currentRow.push(currentValue);
+          rows.push(currentRow);
+        }
+
+        return rows.filter(function (row) {
+          return row.some(function (cell) {
+            return String(cell).trim() !== "";
+          });
+        });
+      }
+
+      loadJob();
+    });
+  </script>
+</body>
+</html>
